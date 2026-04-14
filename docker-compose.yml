@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: fatecweek-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: fatecweek
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-fatecweek2024}
+      MONGO_INITDB_DATABASE: fatecweek
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - fatecweek-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fatecweek-backend
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      MONGODB_URI: mongodb://fatecweek:${MONGO_PASSWORD:-fatecweek2024}@mongodb:27017/fatecweek?authSource=admin
+      JWT_SECRET: ${JWT_SECRET:-change-this-secret-in-production}
+      EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USER: ${EMAIL_USER}
+      EMAIL_PASS: ${EMAIL_PASS}
+      EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-true}
+      FACE_RECOGNITION_REQUIRED: ${FACE_RECOGNITION_REQUIRED:-true}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+    depends_on:
+      - mongodb
+    volumes:
+      - face_models:/app/face_models
+      - uploads:/app/uploads
+    networks:
+      - fatecweek-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: fatecweek-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - fatecweek-net
+
+volumes:
+  mongo_data:
+  face_models:
+  uploads:
+
+networks:
+  fatecweek-net:
+    driver: bridge
